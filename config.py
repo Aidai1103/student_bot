@@ -1,0 +1,2 @@
+TOKEN = "8279587583:AAGpCG42nH61k2Qi7OQQmVdEqcvQyxeNWwM"
+OPENAI_API_KEY = "ВАШ_КЛЮЧ_ЗДЕСЬ"
