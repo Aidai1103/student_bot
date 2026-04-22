@@ -53,11 +53,10 @@ class Settings:
     project_root: Path
     bot_token: str | None
     database_url: str | None
-    gemini_api_key: str | None
     knowledge_dir: Path
+    timezone_name: str
     log_level: str
     seed_demo_data: bool
-    gemini_model: str
 
     def require_bot_token(self) -> str:
         if not self.bot_token:
@@ -84,9 +83,8 @@ def get_settings() -> Settings:
         project_root=project_root,
         bot_token=_first_value(env, "TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "TOKEN"),
         database_url=_first_value(env, "DATABASE_URL", "NEON_DATABASE_URL"),
-        gemini_api_key=_first_value(env, "GEMINI_API_KEY"),
         knowledge_dir=knowledge_dir,
+        timezone_name=env.get("TIMEZONE", "Asia/Bishkek").strip() or "Asia/Bishkek",
         log_level=env.get("LOG_LEVEL", "INFO"),
         seed_demo_data=_as_bool(env.get("SEED_DEMO_DATA"), default=True),
-        gemini_model=env.get("GEMINI_MODEL", "gemini-2.5-flash"),
     )

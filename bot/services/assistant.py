@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..repositories.university import (
     FAQItem,
@@ -14,7 +14,6 @@ from ..repositories.university import (
     UniversityRepository,
 )
 from ..text_utils import join_non_empty, overlap_score, tokenize_text
-from .ai import GeminiClient
 
 
 LOGGER = logging.getLogger(__name__)
@@ -29,8 +28,8 @@ WEEKDAY_BY_INDEX = [
     "Воскресенье",
 ]
 
-SCHEDULE_HINTS = {"расписание", "пары", "занятия", "уроки", "schedule", "classes"}
-PROFILE_HINTS = {"профиль", "мой id", "кто я", "my profile", "my id"}
+SCHEDULE_HINTS = {"расписан", "пар", "занят", "урок", "schedule", "classes"}
+PROFILE_HINTS = {"профил", "мой id", "кто я", "my profile", "my id"}
 CONTACT_HINTS = {"контакт", "телефон", "почта", "email", "mail", "связаться", "номер"}
 LOCATION_HINTS = {"где", "кабинет", "офис", "адрес", "where", "office", "room", "находится"}
 FAQ_STOP_TOKENS = {"есть", "какие", "какой", "что", "как", "где", "бгу", "для", "ли", "мне"}
@@ -74,6 +73,7 @@ FACULTY_MARKERS = (
 class RouteDecision:
     wants_schedule: bool
     wants_profile: bool
+    profile_field: str | None
     wants_contact: bool
     wants_location: bool
     knowledge_topic: str | None
@@ -84,11 +84,9 @@ class UniversityAssistant:
     def __init__(
         self,
         repository: UniversityRepository,
-        ai_client: GeminiClient,
-        timezone_name: str = "America/New_York",
+        timezone_name: str = "Asia/Bishkek",
     ) -> None:
         self._repository = repository
-        self._ai_client = ai_client
         self._timezone_name = timezone_name
 
     async def authenticate_student(self, student_id: str) -> Student | None:
@@ -108,6 +106,25 @@ class UniversityAssistant:
                 f"Курс: {student.year_of_study}" if student.year_of_study else None,
             )
         )
+
+    async def get_profile_field_text(self, student_id: str, field_name: str | None) -> str:
+        if not field_name or field_name == "full":
+            return await self.get_profile_text(student_id)
+
+        student = await self._repository.get_student_by_id(student_id)
+        if not student:
+            return "Профиль не найден."
+
+        field_map = {
+            "id": ("ID", student.student_id),
+            "group": ("Группа", student.group_name),
+            "year": ("Курс", student.year_of_study),
+            "faculty": ("Факультет", student.faculty),
+        }
+        label, value = field_map[field_name]
+        if value:
+            return f"{label}: {value}"
+        return f"{label} в профиле пока не указан."
 
     async def get_schedule_text(self, student_id: str, day_of_week: str | None = None) -> str:
         entries = await self._repository.get_schedule_for_student(student_id, day_of_week)
@@ -151,7 +168,7 @@ class UniversityAssistant:
             return await self.get_schedule_text(student_id, self._extract_day(normalized))
 
         if route.wants_profile:
-            return await self.get_profile_text(student_id)
+            return await self.get_profile_field_text(student_id, route.profile_field)
 
         if route.needs_faculty_clarification:
             return (
@@ -267,11 +284,6 @@ class UniversityAssistant:
             )
             for match in matches
         ]
-        context = "\n\n".join(context_parts)
-
-        ai_answer = await self._ai_client.answer_question(question, context)
-        if ai_answer:
-            return ai_answer
 
         top = matches[0].chunk
         return join_non_empty(
@@ -381,7 +393,8 @@ class UniversityAssistant:
     def _route_question(text: str) -> RouteDecision:
         lowered = text.lower()
         wants_schedule = any(hint in lowered for hint in SCHEDULE_HINTS)
-        wants_profile = any(hint in lowered for hint in PROFILE_HINTS)
+        profile_field = UniversityAssistant._detect_profile_field(lowered)
+        wants_profile = profile_field is not None or any(hint in lowered for hint in PROFILE_HINTS)
         wants_contact = any(hint in lowered for hint in CONTACT_HINTS)
         wants_location = any(hint in lowered for hint in LOCATION_HINTS)
         knowledge_topic = UniversityAssistant._detect_knowledge_topic(lowered)
@@ -392,11 +405,26 @@ class UniversityAssistant:
         return RouteDecision(
             wants_schedule=wants_schedule,
             wants_profile=wants_profile,
+            profile_field=profile_field or ("full" if wants_profile else None),
             wants_contact=wants_contact,
             wants_location=wants_location,
             knowledge_topic=knowledge_topic,
             needs_faculty_clarification=needs_faculty_clarification,
         )
+
+    @staticmethod
+    def _detect_profile_field(text: str) -> str | None:
+        profile_patterns = (
+            ("full", ("кто я", "профиль", "мой профиль", "покажи мой профиль")),
+            ("id", ("мой id", "какой у меня id", "мой айди", "какой у меня айди", "у меня id", "у меня айди", "student id")),
+            ("group", ("какая у меня группа", "какая моя группа", "моя группа", "у меня группа")),
+            ("year", ("на каком я курсе", "мой курс", "у меня курс")),
+            ("faculty", ("какой у меня факультет", "какой мой факультет", "мой факультет", "у меня факультет")),
+        )
+        for field_name, patterns in profile_patterns:
+            if any(pattern in text for pattern in patterns):
+                return field_name
+        return None
 
     @staticmethod
     def _detect_knowledge_topic(text: str) -> str | None:
@@ -421,7 +449,10 @@ class UniversityAssistant:
             if lowered_day in lowered:
                 return canonical_day
 
-        now = datetime.now(ZoneInfo(self._timezone_name))
+        try:
+            now = datetime.now(ZoneInfo(self._timezone_name))
+        except ZoneInfoNotFoundError:
+            now = datetime.now()
         if "сегодня" in lowered or "today" in lowered:
             return WEEKDAY_BY_INDEX[now.weekday()]
         if "завтра" in lowered or "tomorrow" in lowered:

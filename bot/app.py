@@ -6,7 +6,6 @@ from .config import get_settings
 from .db import Database
 from .handlers.user import build_router
 from .repositories.university import UniversityRepository
-from .services.ai import GeminiClient
 from .services.assistant import UniversityAssistant
 from .services.knowledge import MarkdownKnowledgeBase
 
@@ -27,10 +26,7 @@ async def run_polling() -> None:
     await repository.replace_knowledge_index(knowledge_base.load_documents())
     assistant = UniversityAssistant(
         repository=repository,
-        ai_client=GeminiClient(
-            api_key=settings.gemini_api_key,
-            model_name=settings.gemini_model,
-        ),
+        timezone_name=settings.timezone_name,
     )
 
     bot = Bot(token=settings.require_bot_token())

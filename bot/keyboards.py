@@ -2,7 +2,7 @@ from aiogram import types
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 BUTTON_SCHEDULE = "📅 Расписание"
-BUTTON_AI = "🤖 AI-помощник"
+BUTTON_AI = "🤖 AI-Chatbot"
 BUTTON_FAQ = "💬 FAQ"
 BUTTON_PROFILE = "👤 Профиль"
 BUTTON_LOGOUT = "🚪 Выйти"

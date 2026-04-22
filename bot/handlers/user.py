@@ -95,9 +95,9 @@ def build_router(assistant: UniversityAssistant) -> Router:
         if not await _is_authenticated(message, state):
             return
         await message.answer(
-            "Напишите вопрос обычным текстом. "
+            "🤖 AI-Chatbot готов. Напишите вопрос обычным текстом. "
             "Я сначала проверю профиль, расписание, офисы и контакты, "
-            "а затем базу знаний и AI-ответ."
+            "а затем базу знаний университета."
         )
 
     @router.message(F.text == BUTTON_LOGOUT)

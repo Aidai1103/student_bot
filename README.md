@@ -5,7 +5,6 @@ Telegram bot for university students. It can answer:
 - student-specific questions such as profile and schedule
 - structured university questions such as staff contacts and office locations
 - knowledge-base questions from Markdown files in [knowledge](C:/Users/nxnine/devx/BGU/projects/student_bot/knowledge)
-- optional AI-formatted answers when a valid Gemini API key is configured
 
 ## Documentation
 
@@ -17,7 +16,6 @@ Telegram bot for university students. It can answer:
 - Python 3.11+
 - PostgreSQL database
 - Telegram bot token from BotFather
-- Optional: Gemini API key
 
 ## Quick Start
 
@@ -63,15 +61,6 @@ KNOWLEDGE_DIR=knowledge
 LOG_LEVEL=INFO
 SEED_DEMO_DATA=true
 ```
-
-Optional Gemini settings:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
-```
-
-If you do not want AI responses, leave `GEMINI_API_KEY` empty or remove it.
 
 ## Add Your Own Telegram Bot Token
 
@@ -162,5 +151,4 @@ python -m pytest -q
 ## Notes
 
 - If PostgreSQL connections drop, restart the bot and verify `DATABASE_URL`.
-- If Gemini returns `401`, `403`, or `429`, the bot falls back to local DB/Markdown answers.
 - After changing knowledge files or seed data, run `python database.py` again.

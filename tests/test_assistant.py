@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import pytest
 
 from bot.repositories.university import (
@@ -14,14 +12,6 @@ from bot.repositories.university import (
     Student,
 )
 from bot.services.assistant import UniversityAssistant
-
-
-@dataclass
-class FakeAIClient:
-    response: str | None = None
-
-    async def answer_question(self, question: str, context: str) -> str | None:
-        return self.response
 
 
 class FakeRepository:
@@ -130,15 +120,59 @@ class FakeRepository:
 
 @pytest.mark.asyncio
 async def test_schedule_question_routes_to_structured_schedule() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient())
+    assistant = UniversityAssistant(FakeRepository())
     answer = await assistant.answer_question("1001", "Какое у меня расписание на понедельник?")
     assert "Понедельник" in answer
     assert "Программирование" in answer
 
 
 @pytest.mark.asyncio
+async def test_profile_question_returns_full_profile() -> None:
+    assistant = UniversityAssistant(FakeRepository())
+    answer = await assistant.answer_question("1001", "Покажи мой профиль")
+    assert "Айдай Нуралиева" in answer
+    assert "Факультет: ФЖИС" in answer
+    assert "Группа: CS-21" in answer
+
+
+@pytest.mark.asyncio
+async def test_profile_id_question_returns_only_id() -> None:
+    assistant = UniversityAssistant(FakeRepository())
+    answer = await assistant.answer_question("1001", "Какой у меня ID?")
+    assert answer == "ID: 1001"
+
+
+@pytest.mark.asyncio
+async def test_profile_group_question_returns_group() -> None:
+    assistant = UniversityAssistant(FakeRepository())
+    answer = await assistant.answer_question("1001", "Какая у меня группа?")
+    assert answer == "Группа: CS-21"
+
+
+@pytest.mark.asyncio
+async def test_profile_year_question_returns_course() -> None:
+    assistant = UniversityAssistant(FakeRepository())
+    answer = await assistant.answer_question("1001", "На каком я курсе?")
+    assert answer == "Курс: 3"
+
+
+@pytest.mark.asyncio
+async def test_profile_faculty_question_returns_faculty() -> None:
+    assistant = UniversityAssistant(FakeRepository())
+    answer = await assistant.answer_question("1001", "Какой у меня факультет?")
+    assert answer == "Факультет: ФЖИС"
+
+
+@pytest.mark.asyncio
+async def test_schedule_question_for_today_routes_to_schedule() -> None:
+    assistant = UniversityAssistant(FakeRepository())
+    answer = await assistant.answer_question("1001", "Что у меня сегодня по расписанию?")
+    assert "Программирование" in answer or "занятий не найдено" in answer.lower()
+
+
+@pytest.mark.asyncio
 async def test_staff_contact_question_uses_structured_contact() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient())
+    assistant = UniversityAssistant(FakeRepository())
     answer = await assistant.answer_question("1001", "Дай контакты проректора по учебной работе")
     assert "Токтобаев" in answer
     assert "0312 21-87-26" in answer
@@ -146,14 +180,14 @@ async def test_staff_contact_question_uses_structured_contact() -> None:
 
 @pytest.mark.asyncio
 async def test_location_question_falls_back_to_reception_address() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient())
+    assistant = UniversityAssistant(FakeRepository())
     answer = await assistant.answer_question("1001", "Где кабинет проректора по учебной работе?")
     assert "проспект Чынгыза Айтматова 27" in answer
 
 
 @pytest.mark.asyncio
 async def test_faq_match_beats_knowledge_search() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient())
+    assistant = UniversityAssistant(FakeRepository())
     answer = await assistant.answer_question("1001", "Есть ли общежитие для студентов?")
     assert "общежитие" in answer.lower()
     assert "предоставляется" in answer.lower()
@@ -180,7 +214,7 @@ async def test_international_exchange_question_not_matched_to_dorm_faq() -> None
             score=5,
         )
     ]
-    assistant = UniversityAssistant(repository, FakeAIClient())
+    assistant = UniversityAssistant(repository)
     answer = await assistant.answer_question("1001", "Какие возможности международного обмена есть у студентов?")
     assert "общежитие" not in answer.lower()
     assert "сока" in answer.lower() or "обмен" in answer.lower()
@@ -193,7 +227,7 @@ async def test_international_exchange_question_not_matched_to_dorm_faq() -> None
 
 @pytest.mark.asyncio
 async def test_knowledge_question_not_stolen_by_generic_faq_terms() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient())
+    assistant = UniversityAssistant(FakeRepository())
     answer = await assistant.answer_question("1001", "Какие факультеты есть в БГУ?")
     assert "Источник:" in answer
 
@@ -219,7 +253,7 @@ async def test_knowledge_fallback_returns_more_than_heading() -> None:
             score=5,
         )
     ]
-    assistant = UniversityAssistant(repository, FakeAIClient())
+    assistant = UniversityAssistant(repository)
     answer = await assistant.answer_question("1001", "Какие программы есть у факультета экологии и менеджмента?")
     assert "Бакалавриат:" in answer
     assert "- География" in answer
@@ -246,7 +280,7 @@ async def test_admissions_question_prefers_knowledge_over_short_faq() -> None:
             score=5,
         )
     ]
-    assistant = UniversityAssistant(repository, FakeAIClient())
+    assistant = UniversityAssistant(repository)
     answer = await assistant.answer_question("1001", "Какие документы нужны иностранцам?")
     assert "нострифицированный" in answer.lower()
     assert "knowledge/bhu_admissions.md" in answer
@@ -254,13 +288,6 @@ async def test_admissions_question_prefers_knowledge_over_short_faq() -> None:
 
 @pytest.mark.asyncio
 async def test_ambiguous_dean_question_requests_faculty() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient())
+    assistant = UniversityAssistant(FakeRepository())
     answer = await assistant.answer_question("1001", "Кто декан?")
     assert "Уточните факультет" in answer
-
-
-@pytest.mark.asyncio
-async def test_ai_answer_used_when_available() -> None:
-    assistant = UniversityAssistant(FakeRepository(), FakeAIClient(response="Краткий AI-ответ"))
-    answer = await assistant.answer_question("1001", "Какие документы нужны иностранцам?")
-    assert answer == "Краткий AI-ответ"

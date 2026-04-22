@@ -11,7 +11,6 @@ It routes the message through several layers:
 2. structured university contacts and offices
 3. FAQ answers
 4. Markdown knowledge base retrieval
-5. optional Gemini formatting layer
 
 The main routing logic lives in [bot/services/assistant.py](C:/Users/nxnine/devx/BGU/projects/student_bot/bot/services/assistant.py).
 
@@ -31,7 +30,7 @@ Student-related data comes from the database tables behind [bot/repositories/uni
 
 ## 2. Structured Answers First
 
-For some questions, the bot should not guess and should not rely on AI.
+For some questions, the bot should not guess.
 These questions are answered from structured database records first.
 
 Examples:
@@ -82,7 +81,7 @@ Examples:
 - `Где заказать справку?`
 - `Как восстановить пароль от учебной почты?`
 
-The bot matches question terms against FAQ questions and answers, but it is stricter now so unrelated topics do not accidentally match.
+The bot matches question terms against FAQ questions and answers, but it is strict enough to reduce accidental matches.
 
 ## 5. Markdown Knowledge Base
 
@@ -113,24 +112,9 @@ Examples:
 - admission question -> prefer `knowledge/bhu_admissions.md`
 - academic office question -> prefer `knowledge/bhu_academic_office.md`
 
-## 6. Optional AI Layer
+## 6. Why Some Answers Are Better Without Guessing
 
-If `GEMINI_API_KEY` is configured and valid, the bot can send the retrieved context to Gemini.
-
-Gemini does not answer from the open internet here.
-It only receives the question plus the retrieved local context from the database.
-
-That means the intended flow is:
-
-1. retrieve relevant university knowledge
-2. pass only that context to Gemini
-3. let Gemini phrase a short natural answer
-
-If Gemini is unavailable or the key is invalid, the bot falls back to the local answer path.
-
-## 7. Why Some Answers Are Better Without AI
-
-Some questions are better handled by structured data, not by a language model.
+Some questions are better handled by structured data rather than free-form text generation.
 
 Examples:
 
@@ -142,7 +126,7 @@ Examples:
 
 The reason is simple: these answers should be exact and reproducible.
 
-## 8. What Happens During `python database.py`
+## 7. What Happens During `python database.py`
 
 When you run:
 
@@ -163,7 +147,7 @@ That is why you should run `python database.py` after:
 - editing knowledge files
 - adding new `.md` knowledge documents
 
-## 9. Limits
+## 8. Limits
 
 The bot only knows:
 
@@ -175,11 +159,10 @@ It does not live-browse the university website during each Telegram message.
 
 If the information is missing from the local database and Markdown files, the bot may say it could not find the answer.
 
-## 10. Main Files
+## 9. Main Files
 
 - [bot/services/assistant.py](C:/Users/nxnine/devx/BGU/projects/student_bot/bot/services/assistant.py): routing and answer selection
 - [bot/repositories/university.py](C:/Users/nxnine/devx/BGU/projects/student_bot/bot/repositories/university.py): DB read/write layer
 - [bot/services/knowledge.py](C:/Users/nxnine/devx/BGU/projects/student_bot/bot/services/knowledge.py): Markdown parsing and chunking
-- [bot/services/ai.py](C:/Users/nxnine/devx/BGU/projects/student_bot/bot/services/ai.py): optional Gemini integration
 - [database.py](C:/Users/nxnine/devx/BGU/projects/student_bot/database.py): schema init and reindexing
 - [Qeustions.md](C:/Users/nxnine/devx/BGU/projects/student_bot/Qeustions.md): example questions the bot can answer
